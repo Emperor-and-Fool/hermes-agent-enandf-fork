@@ -70,6 +70,22 @@ export function ChatSessionList({
   // Bumped to force a refetch (after switching, on Refresh, on mount).
   const [reloadNonce, setReloadNonce] = useState(0);
 
+  // "TUI only" toggle — hides ACP/gateway/etc. sessions from the switcher so
+  // the list only shows conversations that can be resumed in the embedded
+  // dashboard TUI. Persisted per browser so the setting survives reloads.
+  const [tuiOnly, setTuiOnly] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    const raw = window.localStorage.getItem("hermes.chatSessionList.tuiOnly");
+    return raw === null ? true : raw === "1";
+  });
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem(
+      "hermes.chatSessionList.tuiOnly",
+      tuiOnly ? "1" : "0",
+    );
+  }, [tuiOnly]);
+
   // `profile` is read inside the fetch; it's part of the scope key so a
   // profile switch refetches. The empty-string fallback keeps the dep
   // stable when no profile is selected (default profile).
@@ -85,7 +101,11 @@ export function ChatSessionList({
     setLoading(true);
     setError(null);
     api
-      .getSessions(SESSION_LIMIT, 0, scopeKey, "recent")
+      .getSessions(SESSION_LIMIT, 0, {
+        profile: scopeKey || undefined,
+        order: "recent",
+        source: tuiOnly ? "tui" : null,
+      }, "recent")
       .then((res) => {
         if (reqRef.current !== myReq) return;
         setSessions(res.sessions);
@@ -97,7 +117,7 @@ export function ChatSessionList({
       .finally(() => {
         if (reqRef.current === myReq) setLoading(false);
       });
-  }, [scopeKey]);
+  }, [scopeKey, tuiOnly]);
 
   useEffect(() => {
     // Dashboard data surfaces fetch from an effect on mount + scope change;
@@ -230,16 +250,37 @@ export function ChatSessionList({
         <span className="text-display text-xs tracking-wider text-text-tertiary">
           {t.sessions.title}
         </span>
-        <Button
-          ghost
-          size="icon"
-          onClick={reload}
-          aria-label={t.common.refresh}
-          title={t.common.refresh}
-          className="text-text-secondary hover:text-foreground"
-        >
-          <RefreshCw className={cn(loading && "animate-spin")} />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            ghost
+            size="sm"
+            onClick={() => setTuiOnly((v) => !v)}
+            aria-pressed={tuiOnly}
+            title={
+              tuiOnly
+                ? "Showing TUI sessions only — click to show all sources"
+                : "Showing all sessions — click to hide non-TUI"
+            }
+            className={cn(
+              "h-6 px-2 text-[0.6875rem] tracking-wider uppercase",
+              tuiOnly
+                ? "text-foreground bg-primary/10 hover:bg-primary/20"
+                : "text-text-secondary hover:text-foreground",
+            )}
+          >
+            TUI only
+          </Button>
+          <Button
+            ghost
+            size="icon"
+            onClick={reload}
+            aria-label={t.common.refresh}
+            title={t.common.refresh}
+            className="text-text-secondary hover:text-foreground"
+          >
+            <RefreshCw className={cn(loading && "animate-spin")} />
+          </Button>
+        </div>
       </div>
 
       <Button
