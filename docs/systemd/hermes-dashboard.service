@@ -1,0 +1,17 @@
+[Unit]
+Description=Hermes Dashboard
+# Order after the graphical session so desktop-provided services the
+# dashboard relies on (clipboard owner, DBus session bus, portals) are
+# up before it starts. See README.md next to this file.
+After=network.target graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+# `%h` expands to the running user's home directory.
+ExecStart=%h/.local/bin/hermes dashboard
+Restart=on-failure
+# Optional: dashboard's default port is 9119. Change or drop as needed.
+Environment=HERMES_DASHBOARD_PORT=9119
+
+[Install]
+WantedBy=graphical-session.target
